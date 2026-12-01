@@ -18,6 +18,8 @@
 
 #ifdef AUDIO_ENABLE
 #    include "muse.h"
+
+float key_song[][2] = SONG(KEY_SONG);
 #endif
 
 enum planck_layers {
@@ -37,7 +39,8 @@ enum planck_layers {
 enum planck_keycodes {
   GLOBE = SAFE_RANGE, // macOS Globe/Fn key (AC Next Keyboard Layout Select)
   LOWER,              // momentary _LOWER; tap then hold for _RAISE
-  RAISE               // momentary _RAISE; tap then hold for _LOWER
+  RAISE,              // momentary _RAISE; tap then hold for _LOWER
+  TUNE                // plays KEY_SONG; pressed during any melody, stops it
 };
 
 #define LAYER_SWAP_TERM 200 // ms window for the tap and re-press that swap LOWER/RAISE
@@ -122,7 +125,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |------+------+------+------+------+------+------+------+------+------+------+------|
  * |CapLck| Prev | Play | Next |Brgt- |R_HUE-|R_HUE+|Brgt+ | Vol- | Mute | Vol+ |      |
  * |------+------+------+------+------+------|------+------+------+------+------+------|
- * |      |Audio-|Audio |Audio+|      |R_SAT-|R_SAT+|      |      |Music |Music+|      |
+ * |      |Audio-|Audio |Audio+|      |R_SAT-|R_SAT+|      | Tune |Music |Music+|      |
  * |------+------+------+------+------+------+------+------+------+------+------+------|
  * |Sleep |      |      |      |------|             |------|      |      |      | DFU  |
  * `-----------------------------------------------------------------------------------'
@@ -130,7 +133,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 [_ADJUST] = LAYOUT_planck_grid(
     NK_TOGG, _______, _______, _______, UG_VALD, UG_TOGG, UG_NEXT, UG_VALU, _______, _______, COLEMAK, QWERTY,
     KC_CAPS, KC_MPRV, KC_MPLY, KC_MNXT, KC_BRID, UG_HUED, UG_HUEU, KC_BRIU, KC_VOLD, KC_MUTE, KC_VOLU, _______,
-    _______, AU_PREV, AU_TOGG, AU_NEXT, _______, UG_SATD, UG_SATU, _______, _______, MU_TOGG, MU_NEXT, _______,
+    _______, AU_PREV, AU_TOGG, AU_NEXT, _______, UG_SATD, UG_SATU, _______, TUNE,    MU_TOGG, MU_NEXT, _______,
     KC_SLEP, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, QK_BOOT
 )
 
@@ -175,6 +178,17 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
   switch (keycode) {
     case GLOBE:
       host_consumer_send(record->event.pressed ? AC_NEXT_KEYBOARD_LAYOUT_SELECT : 0);
+      return false;
+    case TUNE:
+#ifdef AUDIO_ENABLE
+      if (record->event.pressed) {
+        if (audio_is_playing_melody()) {
+          audio_stop_all();
+        } else {
+          PLAY_SONG(key_song);
+        }
+      }
+#endif
       return false;
   }
   return true;
